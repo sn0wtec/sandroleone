@@ -14,6 +14,7 @@
     <section class="card clock">
       <div id="time" class="time">--:--</div>
       <div id="date" class="date"></div>
+      <ul id="auto" class="auto" hidden></ul>
     </section>
 
     <section class="card weather">
@@ -40,19 +41,10 @@
       <div id="days" class="days-list"></div>
     </section>
 
-    <nav class="controls">
-      <span class="spacer"></span>
-      <button id="call-btn" class="call-btn">Im Call</button>
-      <button id="settings-btn" aria-label="Einstellungen">⚙</button>
-    </nav>
   </div>
 
-  <div id="call-overlay" class="call-overlay" hidden>
-    <div class="call-dot"></div>
-    <div class="call-text">Im Call</div>
-    <div id="call-since" class="call-since"></div>
-    <div class="muted">Tippen zum Beenden</div>
-  </div>
+
+  <button id="settings-btn" class="settings-btn" aria-label="Einstellungen">⚙</button>
 
   <div id="night" class="night" hidden>
     <div id="night-time" class="night-time"></div>

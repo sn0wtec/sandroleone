@@ -1,4 +1,4 @@
-/* Status-Display: Uhr, Wetter (Open-Meteo), ÖV (OJP über Worker, sonst transport.opendata.ch), Call-Anzeige.
+/* Status-Display: Uhr, Wetter (Open-Meteo), ÖV (OJP über Worker, sonst transport.opendata.ch), Auto-Fahrzeiten (TomTom über Worker).
  * Läuft ohne Server: alle Daten holt das Tablet direkt bei den öffentlichen APIs.
  * Einstellungen liegen nur im Browser des Tablets (localStorage).
  */
@@ -37,11 +37,10 @@
     var d = new Date();
     $('time').textContent = hm(d);
     $('date').textContent = DAYS[d.getDay()] + ', ' + d.getDate() + '. ' + MONTHS[d.getMonth()];
-    var night = isNight(d) && Date.now() > nightOverride && !callOn();
+    var night = isNight(d) && Date.now() > nightOverride;
     $('night').hidden = !night;
     if (night) $('night-time').textContent = hm(d);
     if (night !== wasNight) { brightness(night ? 5 : 160); wasNight = night; }
-    renderCall();
     if (d.getSeconds() % 15 === 0) renderOv();
   }
   $('night').addEventListener('click', function () { nightOverride = Date.now() + 60 * 1000; tick(); });
@@ -210,18 +209,29 @@
     $('ov-age').textContent = age >= 3 ? 'Stand vor ' + age + ' min' : ovSource;
   }
 
-  // ---------- Call-Anzeige ----------
-  var call = load('tafel-call', null); // {since}
-  function callOn() { return !!call; }
-  function renderCall() {
-    $('call-overlay').hidden = !call;
-    if (call) {
-      var m = Math.floor((Date.now() - call.since) / 60000);
-      $('call-since').textContent = 'seit ' + hm(new Date(call.since)) + (m > 0 ? ' · ' + m + ' min' : '');
-    }
+  // ---------- Auto (TomTom über den Worker) ----------
+  function loadAuto() {
+    if (!window.GB_API || isNight(new Date())) return;
+    fetch(window.GB_API + '/tablet/auto')
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(renderAuto)
+      .catch(function () { /* Anzeige bleibt beim letzten Stand oder ausgeblendet */ });
   }
-  $('call-btn').addEventListener('click', function () { call = { since: Date.now() }; save('tafel-call', call); renderCall(); });
-  $('call-overlay').addEventListener('click', function () { call = null; save('tafel-call', null); renderCall(); });
+  function renderAuto(j) {
+    var ul = $('auto'); ul.textContent = '';
+    (j.routes || []).forEach(function (r) {
+      var li = el('li', '');
+      li.appendChild(el('span', 'a-name', '🚗 ' + r.name));
+      if (r.error) { li.appendChild(el('span', 'a-time muted', '–')); ul.appendChild(li); return; }
+      var lvl = r.closures ? 'bad' : r.delayMinutes > 5 ? 'bad' : r.delayMinutes >= 2 ? 'warn' : 'ok';
+      li.appendChild(el('span', 'a-time ' + lvl, r.minutes + "'"));
+      var info = r.closures ? 'Sperrung' : r.delayMinutes >= 1 ? '+' + r.delayMinutes + "' " + (r.jams ? 'Stau' : 'Verkehr') : 'frei';
+      if (!r.closures && r.roadworks && r.delayMinutes < 1) info = 'frei · Baustelle';
+      li.appendChild(el('span', 'a-info ' + lvl, info));
+      ul.appendChild(li);
+    });
+    ul.hidden = !(j.routes || []).length;
+  }
 
   // ---------- Einstellungen ----------
   var dlg = $('settings'), form = $('settings-form');
@@ -233,13 +243,13 @@
     if (dlg.returnValue !== 'save') return;
     Object.keys(DEFAULTS).forEach(function (k) { cfg[k] = form.elements[k].value.trim() || DEFAULTS[k]; });
     save(KEY, cfg);
-    departures = []; loadOv(); loadWeather(); tick();
+    departures = []; loadOv(); loadWeather(); loadAuto(); tick();
   });
 
   // ---------- Bildschirm anlassen ----------
   function wake() { try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {} }
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible') { wake(); loadOv(); loadWeather(); }
+    if (document.visibilityState === 'visible') { wake(); loadOv(); loadWeather(); loadAuto(); }
   });
 
   // ---------- Start ----------
@@ -247,7 +257,8 @@
   setInterval(tick, 1000);
   loadWeather(); setInterval(loadWeather, 10 * 60000);
   loadOv(); setInterval(loadOv, 60000);
+  loadAuto(); setInterval(loadAuto, 5 * 60000);
   wake();
   // Alle 6 Stunden neu laden, damit Änderungen an der Seite ankommen
-  setInterval(function () { if (!call) location.reload(); }, 6 * 3600000);
+  setInterval(function () { location.reload(); }, 6 * 3600000);
 })();

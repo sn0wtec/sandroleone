@@ -30,7 +30,7 @@ Lokal: `cd gaestebuch-worker && npm install && npx wrangler d1 migrations apply 
 ## Tablet-Anzeigen
 
 - `tafel-os9qa6/` – nicht verlinkt, `noindex`. Für das Nokia-Tablet im Kiosk-Browser
-- `status/` – Uhr, Wetter (Open-Meteo), ÖV (OJP über den Worker, Rückfall transport.opendata.ch), Call-Anzeige. Einstellungen über ⚙ oder URL-Parameter (`?stations=Arnegg,Gossau SG`)
+- `status/` – Uhr, Wetter (Open-Meteo), ÖV (OJP über den Worker, Rückfall transport.opendata.ch), Auto-Fahrzeiten nach Wil und Wattwil (TomTom über den Worker). Einstellungen über ⚙ oder URL-Parameter (`?stations=Arnegg,Gossau SG`)
 - `strahd/` – Spieleranzeige für Curse of Strahd (`?fx=0` ohne Nebel, `?demo=1&kampf=1` Beispiel ohne Server)
 - `strahd/dm/` – Fernsteuerung, gleiches Admin-Passwort wie das Gästebuch
 - Zustand im Worker: Tabelle `tablet_state` (`migrations/0005_tablet.sql`), Routen `/tablet/state/:room`

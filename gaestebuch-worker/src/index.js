@@ -26,6 +26,8 @@
  *   PUT  /admin/tablet/state/:room     Zustand speichern {data: {...}}
  *   GET  /tablet/ov?id=8506302         Abfahrten mit Echtzeit über OJP 2.0 (opentransportdata.swiss),
  *                                      braucht das Secret OJP_API_KEY; Antwort wird 30 s zwischengespeichert
+ *   GET  /tablet/auto                  Fahrzeit mit Verkehr (TomTom) für die festen Strecken unten,
+ *                                      braucht das Secret TOMTOM_API_KEY; Antwort wird 5 min zwischengespeichert
  */
 
 const PAGE_SIZE = 20;
@@ -55,6 +57,7 @@ export default {
       const ts = path.match(/^\/tablet\/state\/([a-z0-9-]{1,32})$/);
       if (ts && request.method === 'GET') return getTablet(ts[1], url, env, cors);
       if (path === '/tablet/ov' && request.method === 'GET') return ojpDepartures(url, env, cors);
+      if (path === '/tablet/auto' && request.method === 'GET') return carRoutes(env, cors);
 
       if (path.startsWith('/admin/')) {
         if (!(await isAdmin(request, env))) return json({ error: 'Nicht berechtigt.' }, 401, cors);
@@ -310,6 +313,66 @@ function parseStopEvents(xml) {
       cancelled
     };
   }).filter(d => d.planned);
+}
+
+// ---------- Auto-Fahrzeiten (TomTom) ----------
+// Feste Strecken, damit niemand fremdes über diese Route das Kontingent aufbrauchen kann.
+// Start: Ortsmitte Arnegg; Ziele: Bahnhöfe. Bei Bedarf hier anpassen.
+const CAR_ORIGIN = { lat: 47.4436, lon: 9.2508 };
+const CAR_ROUTES = [
+  { key: 'wil', name: 'Wil', lat: 47.4626, lon: 9.0422 },
+  { key: 'wattwil', name: 'Wattwil', lat: 47.2998, lon: 9.0868 }
+];
+const CAR_CACHE_S = 300;
+
+async function carRoutes(env, cors) {
+  const noStore = { ...cors, 'Cache-Control': 'no-store' };
+  if (!env.TOMTOM_API_KEY) return json({ error: 'TomTom nicht eingerichtet.' }, 503, noStore);
+
+  const cacheKey = new Request('https://auto-cache.internal/routes');
+  const cache = caches.default;
+  const hit = await cache.match(cacheKey);
+  if (hit) return new Response(await hit.text(), { headers: { 'Content-Type': 'application/json; charset=utf-8', ...noStore } });
+
+  const routes = await Promise.all(CAR_ROUTES.map(async rt => {
+    const q = new URLSearchParams({
+      key: env.TOMTOM_API_KEY, traffic: 'true', travelMode: 'car', routeType: 'fastest',
+      departAt: 'now', computeTravelTimeFor: 'all', sectionType: 'traffic', routeRepresentation: 'summaryOnly'
+    });
+    const u = `https://api.tomtom.com/routing/1/calculateRoute/${CAR_ORIGIN.lat},${CAR_ORIGIN.lon}:${rt.lat},${rt.lon}/json?${q}`;
+    try {
+      const r = await fetch(u);
+      if (!r.ok) { console.error('TomTom', rt.key, r.status, (await r.text()).slice(0, 300)); return { key: rt.key, name: rt.name, error: r.status }; }
+      const j = await r.json();
+      const route = (j.routes || [])[0];
+      if (!route) return { key: rt.key, name: rt.name, error: 'keine Route' };
+      const s = route.summary || {};
+      const traffic = (route.sections || []).filter(x => x.sectionType === 'TRAFFIC');
+      const count = cat => traffic.filter(x => x.simpleCategory === cat).length;
+      const worst = traffic.slice().sort((a, b) => (b.delayInSeconds || 0) - (a.delayInSeconds || 0))[0];
+      return {
+        key: rt.key,
+        name: rt.name,
+        minutes: Math.round((s.travelTimeInSeconds || 0) / 60),
+        delayMinutes: Math.round((s.trafficDelayInSeconds || 0) / 60),
+        freeFlowMinutes: s.noTrafficTravelTimeInSeconds ? Math.round(s.noTrafficTravelTimeInSeconds / 60) : null,
+        km: Math.round((s.lengthInMeters || 0) / 100) / 10,
+        jams: count('JAM'),
+        roadworks: count('ROAD_WORK'),
+        closures: count('ROAD_CLOSURE'),
+        worst: worst ? { category: worst.simpleCategory || 'OTHER', delayMinutes: Math.round((worst.delayInSeconds || 0) / 60) } : null
+      };
+    } catch (e) {
+      console.error('TomTom', rt.key, e);
+      return { key: rt.key, name: rt.name, error: 'nicht erreichbar' };
+    }
+  }));
+
+  const body = JSON.stringify({ source: 'tomtom', updated: new Date().toISOString(), routes });
+  if (routes.every(r => !r.error)) {
+    await cache.put(cacheKey, new Response(body, { headers: { 'Cache-Control': `max-age=${CAR_CACHE_S}` } }));
+  }
+  return new Response(body, { headers: { 'Content-Type': 'application/json; charset=utf-8', ...noStore } });
 }
 
 // ---------- Gedanken ----------

@@ -60,3 +60,13 @@ jobs:
           else
             echo "::warning::Secret OJP_API_KEY fehlt – das Tablet nutzt weiter transport.opendata.ch."
           fi
+
+      - name: TomTom-Key setzen (Auto-Fahrzeiten fürs Tablet)
+        env:
+          TOMTOM_API_KEY: ${{ secrets.TOMTOM_API_KEY }}
+        run: |
+          if [ -n "$TOMTOM_API_KEY" ]; then
+            printf '%s' "$TOMTOM_API_KEY" | npx wrangler secret put TOMTOM_API_KEY
+          else
+            echo "::warning::Secret TOMTOM_API_KEY fehlt – die Auto-Fahrzeiten bleiben aus."
+          fi
