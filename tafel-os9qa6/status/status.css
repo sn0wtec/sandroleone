@@ -20,6 +20,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .days { grid-area: days; }
 
 .time { font-size: min(17vh, 12vw); font-weight: 300; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.time .sec { font-size: .38em; color: var(--muted); letter-spacing: 0; margin-left: .08em; }
 .date { font-size: min(3.6vh, 2.4vw); color: var(--muted); margin-top: 1.2vh; }
 .auto { list-style: none; margin: 2.2vh 0 0; padding: 1.6vh 0 0; border-top: 1px solid var(--line); }
 .auto li { display: grid; grid-template-columns: 1fr auto 8.5em; gap: 1vw; align-items: baseline; font-size: min(3.2vh, 2.2vw); padding: .4vh 0; }

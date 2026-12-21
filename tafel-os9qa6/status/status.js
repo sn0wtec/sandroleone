@@ -36,6 +36,7 @@
   function tick() {
     var d = new Date();
     $('time').textContent = hm(d);
+    $('time').appendChild(el('span', 'sec', ':' + pad(d.getSeconds())));
     $('date').textContent = DAYS[d.getDay()] + ', ' + d.getDate() + '. ' + MONTHS[d.getMonth()];
     var night = isNight(d) && Date.now() > nightOverride;
     $('night').hidden = !night;
