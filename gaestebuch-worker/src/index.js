@@ -354,13 +354,13 @@ async function carRoutes(env, cors) {
         key: rt.key,
         name: rt.name,
         minutes: Math.round((s.travelTimeInSeconds || 0) / 60),
-        delayMinutes: Math.round((s.trafficDelayInSeconds || 0) / 60),
+        delayMinutes: Math.floor((s.trafficDelayInSeconds || 0) / 60),
         freeFlowMinutes: s.noTrafficTravelTimeInSeconds ? Math.round(s.noTrafficTravelTimeInSeconds / 60) : null,
         km: Math.round((s.lengthInMeters || 0) / 100) / 10,
         jams: count('JAM'),
         roadworks: count('ROAD_WORK'),
         closures: count('ROAD_CLOSURE'),
-        worst: worst ? { category: worst.simpleCategory || 'OTHER', delayMinutes: Math.round((worst.delayInSeconds || 0) / 60) } : null
+        worst: worst ? { category: worst.simpleCategory || 'OTHER', delayMinutes: Math.floor((worst.delayInSeconds || 0) / 60) } : null
       };
     } catch (e) {
       console.error('TomTom', rt.key, e);

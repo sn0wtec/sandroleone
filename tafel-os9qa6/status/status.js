@@ -227,10 +227,11 @@
       var li = el('li', '');
       li.appendChild(el('span', 'a-name', '🚗 ' + r.name));
       if (r.error) { li.appendChild(el('span', 'a-time muted', '–')); ul.appendChild(li); return; }
+      // Wie bei den Zügen: erst ab 2 vollen Minuten Verzögerung gilt es als Stau
       var lvl = r.closures ? 'bad' : r.delayMinutes > 5 ? 'bad' : r.delayMinutes >= 2 ? 'warn' : 'ok';
       li.appendChild(el('span', 'a-time ' + lvl, r.minutes + "'"));
-      var info = r.closures ? 'Sperrung' : r.delayMinutes >= 1 ? '+' + r.delayMinutes + "' " + (r.jams ? 'Stau' : 'Verkehr') : 'frei';
-      if (!r.closures && r.roadworks && r.delayMinutes < 1) info = 'frei · Baustelle';
+      var info = r.closures ? 'Sperrung' : r.delayMinutes >= 2 ? '+' + r.delayMinutes + "' " + (r.jams ? 'Stau' : 'Verkehr') : 'normal';
+      if (!r.closures && r.roadworks && r.delayMinutes < 2) info = 'normal · Baustelle';
       li.appendChild(el('span', 'a-info ' + lvl, info));
       ul.appendChild(li);
     });
