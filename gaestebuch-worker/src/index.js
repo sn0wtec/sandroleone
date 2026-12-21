@@ -20,6 +20,10 @@
  * Besucherzähler:
  *   GET  /counter        aktueller Stand
  *   POST /counter/hit    +1 (der Browser zählt sich nur einmal pro Sitzung)
+ *
+ * Tablet-Anzeigen (Strahd-Begleiter):
+ *   GET  /tablet/state/:room?since=…   Zustand lesen ({unchanged:true}, wenn seit «since» nichts geändert hat)
+ *   PUT  /admin/tablet/state/:room     Zustand speichern {data: {...}}
  */
 
 const PAGE_SIZE = 20;
@@ -46,6 +50,8 @@ export default {
       if (path === '/hearts' && request.method === 'POST') return heart(request, env, cors);
       if (path === '/counter' && request.method === 'GET') return counter(env, cors, false);
       if (path === '/counter/hit' && request.method === 'POST') return counter(env, cors, true);
+      const ts = path.match(/^\/tablet\/state\/([a-z0-9-]{1,32})$/);
+      if (ts && request.method === 'GET') return getTablet(ts[1], url, env, cors);
 
       if (path.startsWith('/admin/')) {
         if (!(await isAdmin(request, env))) return json({ error: 'Nicht berechtigt.' }, 401, cors);
@@ -58,6 +64,8 @@ export default {
         if (t && request.method === 'PUT') return updateThought(+t[1], request, env, cors);
         if (t && request.method === 'DELETE') return deleteThought(+t[1], env, cors);
         if (path === '/admin/check' && request.method === 'GET') return json({ ok: true }, 200, cors);
+        const ta = path.match(/^\/admin\/tablet\/state\/([a-z0-9-]{1,32})$/);
+        if (ta && request.method === 'PUT') return putTablet(ta[1], request, env, cors);
       }
 
       if (path === '/') return json({ ok: true, service: 'sandroleone.ch Gästebuch' }, 200, cors);
@@ -161,6 +169,36 @@ async function counter(env, cors, hit) {
     ? await env.DB.prepare("UPDATE counters SET value = value + 1 WHERE name = 'visits' RETURNING value").first('value')
     : await env.DB.prepare("SELECT value FROM counters WHERE name = 'visits'").first('value');
   return json({ visits: visits || 0 }, 200, { ...cors, 'Cache-Control': 'no-store' });
+}
+
+// ---------- Tablet-Anzeigen ----------
+const TABLET_MAX = 32000; // Zeichen JSON pro Raum
+
+async function getTablet(room, url, env, cors) {
+  const noStore = { ...cors, 'Cache-Control': 'no-store' };
+  const row = await env.DB.prepare('SELECT data, updated_at FROM tablet_state WHERE room = ?').bind(room).first();
+  if (!row) return json({ data: null, updated_at: null }, 200, noStore);
+  if (url.searchParams.get('since') === row.updated_at) return json({ unchanged: true, updated_at: row.updated_at }, 200, noStore);
+  // data ist bereits geprüftes JSON und wird unverändert eingesetzt
+  return new Response(`{"updated_at":${JSON.stringify(row.updated_at)},"data":${row.data}}`, {
+    status: 200,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', ...noStore }
+  });
+}
+
+async function putTablet(room, request, env, cors) {
+  let body;
+  try { body = await request.json(); } catch { return json({ error: 'Ungültige Anfrage.' }, 400, cors); }
+  const d = body && body.data;
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return json({ error: 'Ungültige Daten.' }, 400, cors);
+  const text = JSON.stringify(d);
+  if (text.length > TABLET_MAX) return json({ error: 'Zu viele Daten.' }, 413, cors);
+  const updated = await env.DB.prepare(
+    `INSERT INTO tablet_state (room, data, updated_at) VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+     ON CONFLICT (room) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at
+     RETURNING updated_at`
+  ).bind(room, text).first('updated_at');
+  return json({ ok: true, updated_at: updated }, 200, cors);
 }
 
 // ---------- Gedanken ----------

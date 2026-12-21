@@ -1,0 +1,62 @@
+/* Barovia – Spieleranzeige. Nur transform/opacity werden animiert, damit es auf dem Tablet flüssig bleibt. */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a0e; color: #e9dfcf; font-family: Georgia, 'Noto Serif', 'Times New Roman', serif; -webkit-tap-highlight-color: transparent; user-select: none; }
+
+.sky { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 120%, var(--tint, #33201c) 0%, #0b0a0e 70%); transition: background 2s; }
+body.phase-morgen { --tint: #3a3a48; }
+body.phase-tag    { --tint: #3b4046; }
+body.phase-abend  { --tint: #4a2620; }
+body.phase-nacht  { --tint: #15122a; }
+
+.fog { position: fixed; inset: 0; pointer-events: none; overflow: hidden; opacity: .55; }
+.fog i { position: absolute; top: 35%; left: -50%; width: 200%; height: 90%; background: radial-gradient(ellipse at center, rgba(190, 190, 205, .16) 0%, rgba(190, 190, 205, 0) 60%); will-change: transform; }
+.fog .f1 { animation: drift 70s linear infinite alternate; }
+.fog .f2 { top: 55%; animation: drift 95s linear infinite alternate-reverse; opacity: .7; }
+@keyframes drift { from { transform: translateX(-12%); } to { transform: translateX(12%); } }
+body.no-fx .fog i { animation: none; }
+body.w-klar .fog, body.w-sturm .fog { opacity: .25; }
+body.w-nebel .fog { opacity: .85; }
+
+.vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(0,0,0,.75) 100%); }
+
+.top { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 3vh 3vw; font-size: min(3.4vh, 2.4vw); color: #c9b99f; letter-spacing: .03em; z-index: 2; }
+.phase { font-style: italic; }
+
+main { position: relative; z-index: 1; height: 100%; display: flex; align-items: center; justify-content: center; padding: 12vh 5vw 6vh; }
+
+.scene { text-align: center; max-width: 80vw; }
+.scene h1 { font-weight: normal; font-size: min(11vh, 7.5vw); margin: 2.5vh 0; color: #f0e4cc; letter-spacing: .04em; font-variant: small-caps; }
+.orn { color: #7d1f22; font-size: min(2.6vh, 1.8vw); letter-spacing: .1em; }
+.note { font-style: italic; font-size: min(3.6vh, 2.5vw); color: #c8b99e; line-height: 1.5; margin: 0 auto 2.5vh; max-width: 60vw; white-space: pre-line; }
+.note:empty { display: none; }
+
+.combat { width: min(900px, 86vw); }
+.combat-head { display: flex; justify-content: space-between; font-size: min(3.6vh, 2.5vw); color: #c9b99f; border-bottom: 1px solid #4a1a1c; padding-bottom: 1vh; margin-bottom: 1.4vh; font-variant: small-caps; letter-spacing: .06em; }
+.round { color: #e0b562; }
+.init { list-style: none; margin: 0; padding: 0; }
+.init li { display: flex; align-items: center; gap: 2vw; padding: 1.1vh 1.6vw; margin-bottom: .8vh; border-radius: 6px; background: rgba(20, 14, 16, .72); border: 1px solid #2c1d20; font-size: min(4.2vh, 2.9vw); transition: transform .3s; }
+.init li.pc .name { color: #f0e4cc; }
+.init li.npc .name { color: #d7a9a3; }
+.init li.current { border-color: #b3302f; background: rgba(70, 14, 16, .85); transform: scale(1.03); }
+.init li.current::before { content: '▶'; color: #e0b562; font-size: .7em; }
+.init li.down { opacity: .45; }
+.init li.down .name { text-decoration: line-through; }
+.init .num { width: 2.2em; text-align: center; color: #8b7a66; font-variant-numeric: tabular-nums; font-size: .8em; }
+.init .name { flex: 1; }
+.init .hp { font-style: italic; font-size: .7em; }
+.hp-ok { color: #8fa58a; } .hp-hurt { color: #c8b36a; } .hp-bloodied { color: #d27a4a; } .hp-dying { color: #e04b45; } .hp-down { color: #7b6e66; }
+.init li.shadow .name { color: #8c7f92; font-style: italic; }
+.next { margin-top: 1.4vh; text-align: right; color: #8b7a66; font-style: italic; font-size: min(3vh, 2.1vw); }
+
+.overlay { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgba(5, 4, 6, .82); animation: fadein .8s ease-out; }
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+.parchment { max-width: 72vw; max-height: 80vh; overflow: hidden; padding: 6vh 5vw; background: #d9c7a3; background: radial-gradient(ellipse at center, #e6d6b3 0%, #cdb68a 100%); color: #2b1d14; border-radius: 4px; border: 1px solid #8a6c45; }
+.parchment p { margin: 0; font-size: min(4.6vh, 3.2vw); line-height: 1.5; white-space: pre-line; text-align: center; }
+.handout figure { margin: 0; text-align: center; }
+.handout img { max-width: 90vw; max-height: 80vh; border: 1px solid #4a1a1c; }
+.handout figcaption { margin-top: 1.5vh; font-style: italic; font-size: min(3.4vh, 2.4vw); color: #c9b99f; }
+
+.conn { position: fixed; right: 12px; bottom: 12px; width: 10px; height: 10px; border-radius: 50%; background: #444; z-index: 9; }
+.conn.ok { background: #3c5a3a; }
+.conn.bad { background: #a33; }

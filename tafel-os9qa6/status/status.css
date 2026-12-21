@@ -1,0 +1,96 @@
+/* Status-Display – für ein langsames Tablet: keine Schatten, keine Unschärfe, kaum Animation */
+:root {
+  --bg: #0d0f12; --card: #171b21; --line: #262c35; --text: #ecebe7; --muted: #8b949e;
+  --accent: #7cc4a4; --warn: #e3b341; --bad: #f0605d; --rain: #4f9cf5;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: system-ui, Roboto, 'Segoe UI', sans-serif; overflow: hidden; -webkit-tap-highlight-color: transparent; user-select: none; }
+[hidden] { display: none !important; }
+.muted { color: var(--muted); }
+
+#app {
+  height: 100%; padding: 2.2vh 1.8vw; display: grid; gap: 1.8vh 1.4vw;
+  grid-template-columns: 1.15fr 1fr; grid-template-rows: 1fr 1.25fr auto;
+  grid-template-areas: "clock weather" "ov days" "controls controls";
+}
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 2.2vh 1.8vw; min-height: 0; overflow: hidden; }
+.clock { grid-area: clock; display: flex; flex-direction: column; justify-content: center; }
+.weather { grid-area: weather; display: flex; flex-direction: column; justify-content: space-between; }
+.ov { grid-area: ov; }
+.days { grid-area: days; }
+.controls { grid-area: controls; display: flex; gap: 1vw; align-items: center; }
+.spacer { flex: 1; }
+
+.time { font-size: min(17vh, 12vw); font-weight: 300; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.date { font-size: min(3.6vh, 2.4vw); color: var(--muted); margin-top: 1.2vh; }
+
+.focus { margin-top: 1.6vh; }
+.clock.with-focus .time { font-size: min(11vh, 8vw); }
+.clock.with-focus .date { margin-top: .6vh; }
+.focus-label { color: var(--accent); font-size: min(2.6vh, 1.8vw); text-transform: uppercase; letter-spacing: .12em; }
+.focus-left { font-size: min(7vh, 5vw); font-variant-numeric: tabular-nums; }
+.bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: .8vh; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+.focus.done .focus-left, .focus.done .focus-label { color: var(--warn); }
+
+.now { display: flex; align-items: center; gap: 1.6vw; }
+.w-icon { font-size: min(11vh, 7vw); line-height: 1; }
+.w-temp { font-size: min(9vh, 6vw); font-weight: 300; line-height: 1; }
+#w-desc { font-size: min(2.8vh, 1.9vw); margin-top: .6vh; }
+.rain-head { display: flex; justify-content: space-between; font-size: min(2.3vh, 1.6vw); margin-bottom: .8vh; }
+.rain-bars { display: flex; align-items: flex-end; gap: 4px; height: 6vh; border-bottom: 1px solid var(--line); }
+.rain-bars i { flex: 1; background: var(--rain); border-radius: 3px 3px 0 0; min-height: 2px; opacity: .9; }
+.rain-bars i.zero { background: var(--line); }
+.sun { display: flex; gap: 2vw; font-size: min(2.5vh, 1.7vw); }
+
+h2 { margin: 0 0 1.2vh; font-size: min(2.8vh, 1.9vw); font-weight: 600; display: flex; justify-content: space-between; }
+h2 .muted { font-weight: 400; font-size: .8em; }
+.ov-list { list-style: none; margin: 0; padding: 0; }
+.ov-list li { display: grid; grid-template-columns: 4.2em 3.6em 1fr auto; gap: .8vw; align-items: baseline; padding: .9vh 0; border-top: 1px solid var(--line); font-size: min(2.9vh, 2vw); }
+.ov-list li:first-child { border-top: 0; }
+.ov-list li.muted { display: block; }
+.ov-when { font-variant-numeric: tabular-nums; font-weight: 600; }
+.ov-line { display: inline-block; text-align: center; border-radius: 6px; padding: .1em .3em; background: #2b3440; font-weight: 600; font-size: .85em; }
+.ov-to { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-in { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.ov-in.soon { color: var(--warn); }
+.delay { color: var(--bad); font-size: .8em; margin-left: .2em; }
+.cancel { text-decoration: line-through; color: var(--muted); }
+
+.days-list { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1vw; height: 100%; }
+.day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .8vh; border-radius: 12px; background: #1c2128; }
+.day.today { background: #1e2a26; }
+.day-name { color: var(--muted); font-size: min(2.6vh, 1.8vw); }
+.day-icon { font-size: min(6.5vh, 4.4vw); line-height: 1; }
+.day-temp { font-size: min(3vh, 2.1vw); font-variant-numeric: tabular-nums; }
+.day-temp .lo { color: var(--muted); }
+.day-rain { color: var(--rain); font-size: min(2.3vh, 1.6vw); }
+
+button { font: inherit; font-size: min(2.6vh, 1.8vw); color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.4vh 1.6vw; }
+button:active { background: var(--line); }
+button.primary { background: #23463a; border-color: #2f5e4e; }
+.call-btn { border-color: #5a2a2a; }
+
+.call-overlay { position: fixed; inset: 0; background: #3b0d0f; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; z-index: 10; }
+.call-dot { width: 7vh; height: 7vh; border-radius: 50%; background: var(--bad); animation: pulse 2s ease-in-out infinite; }
+.call-text { font-size: min(18vh, 12vw); font-weight: 700; letter-spacing: .02em; }
+.call-since { font-size: min(4vh, 2.8vw); color: #f3b6b4; font-variant-numeric: tabular-nums; }
+@keyframes pulse { 50% { opacity: .35; } }
+
+.night { position: fixed; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; z-index: 20; }
+.night-time { font-size: min(22vh, 15vw); font-weight: 200; color: #3a3f46; font-variant-numeric: tabular-nums; }
+
+dialog { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 16px; padding: 3vh 2.5vw; width: min(620px, 90vw); }
+dialog::backdrop { background: rgba(0, 0, 0, .7); }
+dialog h3 { margin: 0 0 2vh; }
+dialog label { display: block; margin-bottom: 1.6vh; color: var(--muted); font-size: .95rem; flex: 1; }
+dialog input { display: block; width: 100%; margin-top: .5vh; font: inherit; font-size: 1.1rem; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: .6em .7em; }
+.row { display: flex; gap: 1.2vw; }
+.row.buttons { justify-content: flex-end; }
+
+/* Hochformat */
+@media (orientation: portrait) {
+  #app { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto auto; grid-template-areas: "clock" "weather" "ov" "days" "controls"; }
+  .time { font-size: 12vh; }
+  .days-list { height: 16vh; }
+}

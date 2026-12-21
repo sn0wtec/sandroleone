@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0d0f12">
+  <title>Status</title>
+  <link rel="stylesheet" href="status.css">
+</head>
+<body>
+  <div id="app">
+    <section class="card clock">
+      <div id="time" class="time">--:--</div>
+      <div id="date" class="date"></div>
+      <div id="focus" class="focus" hidden>
+        <div class="focus-label">Fokus</div>
+        <div id="focus-left" class="focus-left">25:00</div>
+        <div class="bar"><i id="focus-bar"></i></div>
+      </div>
+    </section>
+
+    <section class="card weather">
+      <div class="now">
+        <div id="w-icon" class="w-icon">·</div>
+        <div>
+          <div id="w-temp" class="w-temp">--°</div>
+          <div id="w-desc" class="muted">Wetter wird geladen …</div>
+        </div>
+      </div>
+      <div class="rain">
+        <div class="rain-head"><span>Niederschlag nächste 2 h</span><span id="rain-sum" class="muted"></span></div>
+        <div id="rain-bars" class="rain-bars"></div>
+      </div>
+      <div class="sun muted"><span id="sunrise">🌅 --:--</span><span id="sunset">🌇 --:--</span></div>
+    </section>
+
+    <section class="card ov">
+      <h2><span id="ov-station">ÖV</span><span id="ov-age" class="muted"></span></h2>
+      <ol id="ov-list" class="ov-list"><li class="muted">Abfahrten werden geladen …</li></ol>
+    </section>
+
+    <section class="card days">
+      <div id="days" class="days-list"></div>
+    </section>
+
+    <nav class="controls">
+      <button data-focus="25">Fokus 25</button>
+      <button data-focus="50">Fokus 50</button>
+      <button id="focus-stop" hidden>Fokus beenden</button>
+      <span class="spacer"></span>
+      <button id="call-btn" class="call-btn">Im Call</button>
+      <button id="settings-btn" aria-label="Einstellungen">⚙</button>
+    </nav>
+  </div>
+
+  <div id="call-overlay" class="call-overlay" hidden>
+    <div class="call-dot"></div>
+    <div class="call-text">Im Call</div>
+    <div id="call-since" class="call-since"></div>
+    <div class="muted">Tippen zum Beenden</div>
+  </div>
+
+  <div id="night" class="night" hidden>
+    <div id="night-time" class="night-time"></div>
+  </div>
+
+  <dialog id="settings">
+    <form method="dialog" id="settings-form">
+      <h3>Einstellungen</h3>
+      <label>Haltestelle(n), mit Komma getrennt<input name="stations" placeholder="Arnegg"></label>
+      <label>Ortsname fürs Wetter<input name="place" placeholder="Arnegg"></label>
+      <div class="row">
+        <label>Breitengrad<input name="lat" inputmode="decimal"></label>
+        <label>Längengrad<input name="lon" inputmode="decimal"></label>
+      </div>
+      <div class="row">
+        <label>Nachtmodus ab<input name="nightFrom" type="time"></label>
+        <label>bis<input name="nightTo" type="time"></label>
+      </div>
+      <div class="row buttons">
+        <button value="cancel" formnovalidate>Abbrechen</button>
+        <button value="save" class="primary">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="status.js"></script>
+</body>
+</html>

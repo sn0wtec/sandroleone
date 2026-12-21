@@ -27,6 +27,14 @@ Lokal testen: `python3 -m http.server` im Repo-Ordner, dann http://localhost:800
 Lokal: `cd gaestebuch-worker && npm install && npx wrangler d1 migrations apply sandroleone-gaestebuch --local && npx wrangler dev`
 (Admin-Passwort lokal in `.dev.vars`: `ADMIN_PASSWORD=...`), dann `/gaestebuch/?api=http://localhost:8787`
 
+## Tablet-Anzeigen
+
+- `tafel-os9qa6/` – nicht verlinkt, `noindex`. Für das Nokia-Tablet im Kiosk-Browser
+- `status/` – Uhr, Wetter (Open-Meteo), ÖV (transport.opendata.ch), Fokus-Timer, Call-Anzeige. Einstellungen über ⚙ oder URL-Parameter (`?stations=Arnegg,Gossau SG`)
+- `strahd/` – Spieleranzeige für Curse of Strahd (`?fx=0` ohne Nebel, `?demo=1&kampf=1` Beispiel ohne Server)
+- `strahd/dm/` – Fernsteuerung, gleiches Admin-Passwort wie das Gästebuch
+- Zustand im Worker: Tabelle `tablet_state` (`migrations/0005_tablet.sql`), Routen `/tablet/state/:room`
+
 ## Weiteres
 
 - `datenschutz/` – Datenschutzerklärung & Impressum (Zettel an der Wand beim Eingang)

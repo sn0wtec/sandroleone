@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0b0a0e">
+  <title>Barovia</title>
+  <link rel="stylesheet" href="strahd.css">
+</head>
+<body class="phase-abend">
+  <div class="sky" id="sky"></div>
+  <div class="fog" id="fog"><i class="f1"></i><i class="f2"></i></div>
+  <div class="vignette"></div>
+
+  <header class="top">
+    <div id="day" class="day">Tag 1 in Barovia</div>
+    <div id="phase" class="phase"></div>
+    <div id="weather" class="weather"></div>
+  </header>
+
+  <main>
+    <section id="scene" class="scene">
+      <div class="orn">✦ ─────── ✦ ─────── ✦</div>
+      <h1 id="location">Barovia</h1>
+      <p id="note" class="note"></p>
+      <div class="orn">✦ ─────── ✦ ─────── ✦</div>
+    </section>
+
+    <section id="combat" class="combat" hidden>
+      <div class="combat-head">
+        <span>⚔ Kampf</span>
+        <span id="round" class="round">Runde 1</span>
+      </div>
+      <ol id="init" class="init"></ol>
+      <div id="next" class="next"></div>
+    </section>
+  </main>
+
+  <div id="message" class="overlay message" hidden>
+    <div class="parchment"><p id="message-text"></p></div>
+  </div>
+
+  <div id="handout" class="overlay handout" hidden>
+    <figure>
+      <img id="handout-img" alt="">
+      <figcaption id="handout-cap"></figcaption>
+    </figure>
+  </div>
+
+  <div id="conn" class="conn" title="Verbindung"></div>
+
+  <script src="../../assets/gb-config.js"></script>
+  <script src="shared.js"></script>
+  <script src="strahd.js"></script>
+</body>
+</html>
