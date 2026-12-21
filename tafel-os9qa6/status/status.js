@@ -1,4 +1,4 @@
-/* Status-Display: Uhr, Wetter (Open-Meteo), ÖV (transport.opendata.ch), Fokus-Timer, Call-Anzeige.
+/* Status-Display: Uhr, Wetter (Open-Meteo), ÖV (OJP über Worker, sonst transport.opendata.ch), Call-Anzeige.
  * Läuft ohne Server: alle Daten holt das Tablet direkt bei den öffentlichen APIs.
  * Einstellungen liegen nur im Browser des Tablets (localStorage).
  */
@@ -41,7 +41,6 @@
     $('night').hidden = !night;
     if (night) $('night-time').textContent = hm(d);
     if (night !== wasNight) { brightness(night ? 5 : 160); wasNight = night; }
-    renderFocus();
     renderCall();
     if (d.getSeconds() % 15 === 0) renderOv();
   }
@@ -211,52 +210,6 @@
     $('ov-age').textContent = age >= 3 ? 'Stand vor ' + age + ' min' : ovSource;
   }
 
-  // ---------- Fokus-Timer ----------
-  var focus = load('tafel-focus', null); // {start, end}
-  function startFocus(min) {
-    focus = { start: Date.now(), end: Date.now() + min * 60000, beeped: false };
-    save('tafel-focus', focus); unlockAudio(); renderFocus();
-  }
-  function stopFocus() { focus = null; save('tafel-focus', null); renderFocus(); }
-  function renderFocus() {
-    var box = $('focus');
-    box.parentNode.classList.toggle('with-focus', !!focus);
-    if (!focus) { box.hidden = true; $('focus-stop').hidden = true; return; }
-    var now = Date.now(), left = focus.end - now;
-    if (left < -5 * 60000) { stopFocus(); return; }
-    box.hidden = false; $('focus-stop').hidden = false;
-    box.className = 'focus' + (left <= 0 ? ' done' : '');
-    if (left <= 0) {
-      $('focus-left').textContent = 'Pause!';
-      $('focus-bar').style.width = '100%';
-      if (!focus.beeped) { focus.beeped = true; save('tafel-focus', focus); beep(); }
-      return;
-    }
-    var s = Math.ceil(left / 1000);
-    $('focus-left').textContent = pad(Math.floor(s / 60)) + ':' + pad(s % 60);
-    $('focus-bar').style.width = Math.min(100, (now - focus.start) / (focus.end - focus.start) * 100).toFixed(1) + '%';
-  }
-  Array.prototype.forEach.call(document.querySelectorAll('[data-focus]'), function (b) {
-    b.addEventListener('click', function () { startFocus(+b.getAttribute('data-focus')); });
-  });
-  $('focus-stop').addEventListener('click', stopFocus);
-
-  var actx = null;
-  function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} }
-  function beep() {
-    if (!actx) return;
-    try {
-      [0, 0.35, 0.7].forEach(function (t) {
-        var o = actx.createOscillator(), g = actx.createGain();
-        o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
-        g.gain.setValueAtTime(0.0001, actx.currentTime + t);
-        g.gain.exponentialRampToValueAtTime(0.3, actx.currentTime + t + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + t + 0.25);
-        o.start(actx.currentTime + t); o.stop(actx.currentTime + t + 0.3);
-      });
-    } catch (e) {}
-  }
-
   // ---------- Call-Anzeige ----------
   var call = load('tafel-call', null); // {since}
   function callOn() { return !!call; }
@@ -296,5 +249,5 @@
   loadOv(); setInterval(loadOv, 60000);
   wake();
   // Alle 6 Stunden neu laden, damit Änderungen an der Seite ankommen
-  setInterval(function () { if (!focus && !call) location.reload(); }, 6 * 3600000);
+  setInterval(function () { if (!call) location.reload(); }, 6 * 3600000);
 })();

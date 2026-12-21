@@ -24,14 +24,6 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .time { font-size: min(17vh, 12vw); font-weight: 300; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .date { font-size: min(3.6vh, 2.4vw); color: var(--muted); margin-top: 1.2vh; }
 
-.focus { margin-top: 1.6vh; }
-.clock.with-focus .time { font-size: min(11vh, 8vw); }
-.clock.with-focus .date { margin-top: .6vh; }
-.focus-label { color: var(--accent); font-size: min(2.6vh, 1.8vw); text-transform: uppercase; letter-spacing: .12em; }
-.focus-left { font-size: min(7vh, 5vw); font-variant-numeric: tabular-nums; }
-.bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: .8vh; }
-.bar i { display: block; height: 100%; width: 0; background: var(--accent); }
-.focus.done .focus-left, .focus.done .focus-label { color: var(--warn); }
 
 .now { display: flex; align-items: center; gap: 1.6vw; }
 .w-icon { font-size: min(11vh, 7vw); line-height: 1; }
