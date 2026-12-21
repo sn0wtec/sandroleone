@@ -114,6 +114,7 @@
 
   // ---------- ÖV ----------
   // Zuerst über den eigenen Worker (OJP 2.0, offizielle Echtzeit), sonst direkt bei transport.opendata.ch
+  var MIN_DELAY = 2; // Minuten, ab denen eine Verspätung angezeigt wird
   var departures = [], ovLoaded = 0, ovSource = '';
   var ids = load('tafel-ids', {});
   function stations() { return String(cfg.stations).split(',').map(function (s) { return s.trim(); }).filter(Boolean); }
@@ -139,7 +140,9 @@
     }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (j) {
         return (j.departures || []).map(function (d) {
-          var delay = d.estimated ? Math.round((d.estimated - d.planned) / 60000) : 0;
+          // OJP liefert Zeiten auf die Sekunde; angefangene Minuten zählen nicht (wie SBB-App), und erst ab 2 Minuten wird es angezeigt
+          var delay = d.estimated ? Math.floor((d.estimated - d.planned) / 60000) : 0;
+          if (delay < MIN_DELAY) delay = 0;
           return {
             station: st, planned: d.planned, real: d.planned + Math.max(0, delay) * 60000, delay: delay,
             line: d.line, to: d.to, platform: d.platform, platformChanged: d.platformChanged, cancelled: d.cancelled, src: 'ojp'
@@ -156,7 +159,8 @@
           var s = b.stop || {};
           var planned = (s.departureTimestamp || 0) * 1000;
           var prog = s.prognosis && s.prognosis.departure ? Date.parse(String(s.prognosis.departure).replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) : NaN;
-          var delay = typeof s.delay === 'number' ? s.delay : (prog ? Math.round((prog - planned) / 60000) : 0);
+          var delay = typeof s.delay === 'number' ? s.delay : (prog ? Math.floor((prog - planned) / 60000) : 0);
+          if (delay < MIN_DELAY) delay = 0;
           return {
             station: st, planned: planned, real: planned + Math.max(0, delay || 0) * 60000, delay: delay || 0,
             line: (b.category || '') + (b.number && b.number !== b.category ? b.number : ''),
