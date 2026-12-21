@@ -50,3 +50,13 @@ jobs:
           else
             echo "::warning::Secret GB_ADMIN_PASSWORD fehlt – Admin-Bereich bleibt gesperrt."
           fi
+
+      - name: OJP-Key setzen (ÖV-Echtzeit fürs Tablet)
+        env:
+          OJP_API_KEY: ${{ secrets.OJP_API_KEY }}
+        run: |
+          if [ -n "$OJP_API_KEY" ]; then
+            printf '%s' "$OJP_API_KEY" | npx wrangler secret put OJP_API_KEY
+          else
+            echo "::warning::Secret OJP_API_KEY fehlt – das Tablet nutzt weiter transport.opendata.ch."
+          fi

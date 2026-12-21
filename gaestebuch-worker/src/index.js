@@ -24,6 +24,8 @@
  * Tablet-Anzeigen (Strahd-Begleiter):
  *   GET  /tablet/state/:room?since=…   Zustand lesen ({unchanged:true}, wenn seit «since» nichts geändert hat)
  *   PUT  /admin/tablet/state/:room     Zustand speichern {data: {...}}
+ *   GET  /tablet/ov?id=8506302         Abfahrten mit Echtzeit über OJP 2.0 (opentransportdata.swiss),
+ *                                      braucht das Secret OJP_API_KEY; Antwort wird 30 s zwischengespeichert
  */
 
 const PAGE_SIZE = 20;
@@ -52,6 +54,7 @@ export default {
       if (path === '/counter/hit' && request.method === 'POST') return counter(env, cors, true);
       const ts = path.match(/^\/tablet\/state\/([a-z0-9-]{1,32})$/);
       if (ts && request.method === 'GET') return getTablet(ts[1], url, env, cors);
+      if (path === '/tablet/ov' && request.method === 'GET') return ojpDepartures(url, env, cors);
 
       if (path.startsWith('/admin/')) {
         if (!(await isAdmin(request, env))) return json({ error: 'Nicht berechtigt.' }, 401, cors);
@@ -199,6 +202,114 @@ async function putTablet(room, request, env, cors) {
      RETURNING updated_at`
   ).bind(room, text).first('updated_at');
   return json({ ok: true, updated_at: updated }, 200, cors);
+}
+
+// ---------- ÖV-Abfahrten (OJP 2.0) ----------
+const OJP_URL = 'https://api.opentransportdata.swiss/ojp20';
+const OJP_CACHE_S = 30;
+
+async function ojpDepartures(url, env, cors) {
+  const noStore = { ...cors, 'Cache-Control': 'no-store' };
+  if (!env.OJP_API_KEY) return json({ error: 'OJP nicht eingerichtet.' }, 503, noStore);
+  const id = url.searchParams.get('id') || '';
+  if (!/^\d{7}$/.test(id)) return json({ error: 'Ungültige Haltestelle.' }, 400, noStore);
+  const limit = Math.min(20, Math.max(1, parseInt(url.searchParams.get('limit') || '12', 10) || 12));
+
+  // Kurz zwischenspeichern, damit mehrere Geräte das Kontingent nicht aufbrauchen
+  const cacheKey = new Request(`https://ojp-cache.internal/${id}/${limit}`);
+  const cache = caches.default;
+  const hit = await cache.match(cacheKey);
+  if (hit) {
+    const body = await hit.text();
+    return new Response(body, { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8', ...noStore } });
+  }
+
+  const now = new Date().toISOString();
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<OJP xmlns="http://www.vdv.de/ojp" xmlns:siri="http://www.siri.org.uk/siri" version="2.0">
+  <OJPRequest>
+    <siri:ServiceRequest>
+      <siri:RequestTimestamp>${now}</siri:RequestTimestamp>
+      <siri:RequestorRef>sandroleone_tafel</siri:RequestorRef>
+      <OJPStopEventRequest>
+        <siri:RequestTimestamp>${now}</siri:RequestTimestamp>
+        <siri:MessageIdentifier>SER-${Date.now()}</siri:MessageIdentifier>
+        <Location>
+          <PlaceRef>
+            <StopPlaceRef>${id}</StopPlaceRef>
+            <Name><Text>${id}</Text></Name>
+          </PlaceRef>
+          <DepArrTime>${now}</DepArrTime>
+        </Location>
+        <Params>
+          <NumberOfResults>${limit}</NumberOfResults>
+          <StopEventType>departure</StopEventType>
+          <IncludePreviousCalls>false</IncludePreviousCalls>
+          <IncludeOnwardCalls>false</IncludeOnwardCalls>
+          <UseRealtimeData>full</UseRealtimeData>
+        </Params>
+      </OJPStopEventRequest>
+    </siri:ServiceRequest>
+  </OJPRequest>
+</OJP>`;
+
+  const r = await fetch(OJP_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/xml', 'Authorization': `Bearer ${env.OJP_API_KEY}`, 'User-Agent': 'sandroleone.ch Tafel' },
+    body: xml
+  });
+  const text = await r.text();
+  if (!r.ok) {
+    console.error('OJP', r.status, text.slice(0, 500));
+    return json({ error: `OJP antwortet mit ${r.status}.` }, 502, noStore);
+  }
+
+  const departures = parseStopEvents(text);
+  const body = JSON.stringify({ source: 'ojp', id, departures });
+  await cache.put(cacheKey, new Response(body, { headers: { 'Cache-Control': `max-age=${OJP_CACHE_S}` } }));
+  return new Response(body, { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8', ...noStore } });
+}
+
+// Kleiner XML-Leser für OJP-Antworten (Workers haben keinen DOMParser). Namensraum-Präfixe werden ignoriert.
+function xmlBlocks(xml, tag) {
+  const re = new RegExp(`<(?:[\\w-]+:)?${tag}\\b[^>]*>([\\s\\S]*?)</(?:[\\w-]+:)?${tag}>`, 'g');
+  const out = []; let m;
+  while ((m = re.exec(xml))) out.push(m[1]);
+  return out;
+}
+function xmlFirst(xml, tag) { const b = xmlBlocks(xml, tag); return b.length ? b[0] : ''; }
+function xmlText(xml, tag) {
+  const inner = xmlFirst(xml, tag);
+  const t = xmlFirst(inner, 'Text');
+  return decodeXml((t || inner).replace(/<[^>]+>/g, '').trim());
+}
+function decodeXml(s) {
+  return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+}
+
+function parseStopEvents(xml) {
+  return xmlBlocks(xml, 'StopEventResult').map(res => {
+    const call = xmlFirst(xmlFirst(res, 'ThisCall'), 'CallAtStop');
+    const dep = xmlFirst(call, 'ServiceDeparture');
+    const svc = xmlFirst(res, 'Service');
+    const planned = Date.parse(xmlText(dep, 'TimetabledTime'));
+    const est = Date.parse(xmlText(dep, 'EstimatedTime'));
+    const pub = xmlText(svc, 'PublishedServiceName');
+    const short = xmlText(xmlFirst(svc, 'Mode'), 'ShortName');
+    const plannedQuay = xmlText(call, 'PlannedQuay');
+    const estQuay = xmlText(call, 'EstimatedQuay');
+    const cancelled = /^true$/i.test(xmlText(svc, 'Cancelled')) || /^true$/i.test(xmlText(call, 'NotServicedStop'));
+    return {
+      planned: isNaN(planned) ? null : planned,
+      estimated: isNaN(est) ? null : est,
+      line: /^[A-Za-z]/.test(pub) ? pub : (short || '') + pub,
+      to: xmlText(svc, 'DestinationText'),
+      platform: estQuay || plannedQuay,
+      platformChanged: !!(estQuay && plannedQuay && estQuay !== plannedQuay),
+      plannedPlatform: plannedQuay,
+      cancelled
+    };
+  }).filter(d => d.planned);
 }
 
 // ---------- Gedanken ----------

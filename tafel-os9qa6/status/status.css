@@ -54,6 +54,7 @@ h2 .muted { font-weight: 400; font-size: .8em; }
 .ov-to { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ov-in { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
 .ov-in.soon { color: var(--warn); }
+.gl.changed { color: var(--warn); font-weight: 600; }
 .delay { color: var(--bad); font-size: .8em; margin-left: .2em; }
 .cancel { text-decoration: line-through; color: var(--muted); }
 

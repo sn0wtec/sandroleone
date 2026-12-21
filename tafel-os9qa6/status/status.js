@@ -115,40 +115,72 @@
   }
 
   // ---------- ÖV ----------
-  var departures = [], ovLoaded = 0;
+  // Zuerst über den eigenen Worker (OJP 2.0, offizielle Echtzeit), sonst direkt bei transport.opendata.ch
+  var departures = [], ovLoaded = 0, ovSource = '';
+  var ids = load('tafel-ids', {});
   function stations() { return String(cfg.stations).split(',').map(function (s) { return s.trim(); }).filter(Boolean); }
+
+  function stationId(name) {
+    if (/^\d{7}$/.test(name)) return Promise.resolve(name);
+    if (ids[name]) return Promise.resolve(ids[name]);
+    return fetch('https://transport.opendata.ch/v1/locations?type=station&query=' + encodeURIComponent(name))
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var st = (j.stations || []).filter(function (s) { return s.id; })[0];
+        if (!st) return null;
+        ids[name] = String(st.id); save('tafel-ids', ids);
+        return ids[name];
+      }).catch(function () { return null; });
+  }
+
+  function fromOjp(st) {
+    if (!window.GB_API) return Promise.reject(new Error('kein Worker'));
+    return stationId(st).then(function (id) {
+      if (!id) throw new Error('Haltestelle unbekannt');
+      return fetch(window.GB_API + '/tablet/ov?limit=12&id=' + id);
+    }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) {
+        return (j.departures || []).map(function (d) {
+          var delay = d.estimated ? Math.round((d.estimated - d.planned) / 60000) : 0;
+          return {
+            station: st, planned: d.planned, real: d.planned + Math.max(0, delay) * 60000, delay: delay,
+            line: d.line, to: d.to, platform: d.platform, platformChanged: d.platformChanged, cancelled: d.cancelled, src: 'ojp'
+          };
+        });
+      });
+  }
+
+  function fromOpendata(st) {
+    return fetch('https://transport.opendata.ch/v1/stationboard?limit=12&station=' + encodeURIComponent(st))
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) {
+        return (j.stationboard || []).map(function (b) {
+          var s = b.stop || {};
+          var planned = (s.departureTimestamp || 0) * 1000;
+          var prog = s.prognosis && s.prognosis.departure ? Date.parse(String(s.prognosis.departure).replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) : NaN;
+          var delay = typeof s.delay === 'number' ? s.delay : (prog ? Math.round((prog - planned) / 60000) : 0);
+          return {
+            station: st, planned: planned, real: planned + Math.max(0, delay || 0) * 60000, delay: delay || 0,
+            line: (b.category || '') + (b.number && b.number !== b.category ? b.number : ''),
+            to: b.to || '', platform: (s.prognosis && s.prognosis.platform) || s.platform || '',
+            platformChanged: false, cancelled: !!(s.prognosis && s.prognosis.cancelled) || !!b.cancelled, src: 'opendata'
+          };
+        });
+      });
+  }
 
   function loadOv() {
     var list = stations();
     $('ov-station').textContent = list.join(' · ') || 'ÖV';
     return Promise.all(list.map(function (st) {
-      return fetch('https://transport.opendata.ch/v1/stationboard?limit=12&station=' + encodeURIComponent(st))
-        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-        .then(function (j) {
-          return (j.stationboard || []).map(function (b) {
-            var s = b.stop || {};
-            var planned = (s.departureTimestamp || 0) * 1000;
-            var prog = s.prognosis && s.prognosis.departure ? Date.parse(String(s.prognosis.departure).replace(/([+-]\d\d)(\d\d)$/, '$1:$2')) : NaN;
-            var delay = typeof s.delay === 'number' ? s.delay : (prog ? Math.round((prog - planned) / 60000) : 0);
-            return {
-              station: st,
-              planned: planned,
-              real: planned + Math.max(0, delay || 0) * 60000,
-              delay: delay || 0,
-              line: (b.category || '') + (b.number && b.number !== b.category ? b.number : ''),
-              to: b.to || '',
-              platform: (s.prognosis && s.prognosis.platform) || s.platform || '',
-              cancelled: !!(s.prognosis && s.prognosis.cancelled) || !!b.cancelled
-            };
-          });
-        })
-        .catch(function () { return null; });
+      return fromOjp(st).catch(function () { return fromOpendata(st); }).catch(function () { return null; });
     })).then(function (all) {
       if (all.every(function (a) { return a === null; })) {
         if (!departures.length) $('ov-list').innerHTML = '<li class="muted">Fahrplan nicht erreichbar</li>';
         return;
       }
       departures = [].concat.apply([], all.filter(Boolean)).sort(function (a, b) { return a.real - b.real; });
+      ovSource = departures.some(function (d) { return d.src === 'ojp'; }) ? 'Echtzeit' : 'opendata';
       ovLoaded = Date.now();
       renderOv();
     });
@@ -168,13 +200,15 @@
       if (d.delay > 0) when.appendChild(el('span', 'delay', '+' + d.delay));
       li.appendChild(when);
       li.appendChild(el('span', 'ov-line', d.line || '–'));
-      li.appendChild(el('span', 'ov-to', d.to + (multi ? ' (ab ' + d.station + ')' : '') + (d.platform ? ' · Gl. ' + d.platform : '')));
+      var to = el('span', 'ov-to', d.to + (multi ? ' (ab ' + d.station + ')' : ''));
+      if (d.platform) to.appendChild(el('span', d.platformChanged ? 'gl changed' : 'gl', ' · Gl. ' + d.platform + (d.platformChanged ? '!' : '')));
+      li.appendChild(to);
       var mins = Math.round((d.real - now) / 60000);
       li.appendChild(el('span', 'ov-in' + (mins <= 5 ? ' soon' : ''), d.cancelled ? 'fällt aus' : (mins <= 0 ? 'jetzt' : 'in ' + mins + "'")));
       ul.appendChild(li);
     });
     var age = Math.round((now - ovLoaded) / 60000);
-    $('ov-age').textContent = age >= 3 ? 'Stand vor ' + age + ' min' : '';
+    $('ov-age').textContent = age >= 3 ? 'Stand vor ' + age + ' min' : ovSource;
   }
 
   // ---------- Fokus-Timer ----------
