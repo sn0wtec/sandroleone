@@ -9,50 +9,106 @@
   <title>Barovia</title>
   <link rel="stylesheet" href="strahd.css">
 </head>
-<body class="phase-abend">
-  <div class="sky" id="sky"></div>
-  <div class="fog" id="fog"><i class="f1"></i><i class="f2"></i></div>
-  <div class="vignette"></div>
+<body>
+  <div class="fog"><i class="f1"></i><i class="f2"></i></div>
 
   <header class="top">
-    <div id="day" class="day">Tag 1 in Barovia</div>
-    <div id="phase" class="phase"></div>
-    <div id="weather" class="weather"></div>
+    <nav class="tabs">
+      <button data-mode="szene" class="on">🎵 Szene</button>
+      <button data-mode="kampf">⚔ Kampf</button>
+    </nav>
+    <div id="sp-device" class="sp-device"></div>
   </header>
 
-  <main>
-    <section id="scene" class="scene">
-      <div class="orn">✦ ─────── ✦ ─────── ✦</div>
-      <h1 id="location">Barovia</h1>
-      <p id="note" class="note"></p>
-      <div class="orn">✦ ─────── ✦ ─────── ✦</div>
-    </section>
-
-    <section id="combat" class="combat" hidden>
-      <div class="combat-head">
-        <span>⚔ Kampf</span>
-        <span id="round" class="round">Runde 1</span>
+  <!-- Szene-Modus: Musik -->
+  <main id="szene" class="mode">
+    <div id="scenes" class="scenes"></div>
+    <div id="sp-login" class="sp-login" hidden>
+      <p id="sp-login-text">Spotify ist noch nicht verbunden.</p>
+      <button id="sp-connect" class="primary">Mit Spotify verbinden</button>
+    </div>
+    <footer class="player">
+      <div class="now">
+        <div id="np-title" class="np-title">–</div>
+        <div id="np-artist" class="np-artist"></div>
       </div>
-      <ol id="init" class="init"></ol>
-      <div id="next" class="next"></div>
-    </section>
+      <div class="ctrl">
+        <button id="sp-prev" aria-label="Zurück">⏮</button>
+        <button id="sp-play" class="big" aria-label="Abspielen/Pause">⏵</button>
+        <button id="sp-next" aria-label="Weiter">⏭</button>
+      </div>
+      <div class="vol">
+        <button id="sp-voldown" aria-label="Leiser">−</button>
+        <span id="sp-vol">–</span>
+        <button id="sp-volup" aria-label="Lauter">+</button>
+      </div>
+    </footer>
   </main>
 
-  <div id="message" class="overlay message" hidden>
-    <div class="parchment"><p id="message-text"></p></div>
+  <!-- Kampf-Modus: Initiative -->
+  <main id="kampf" class="mode" hidden>
+    <div class="k-head">
+      <span id="k-round" class="k-round">Initiative eintragen</span>
+      <span class="k-hint" id="k-hint">Tippe auf deinen Namen und gib deine Initiative ein</span>
+    </div>
+    <ol id="k-list" class="k-list"></ol>
+    <footer class="k-bar">
+      <button id="k-add">+ Monster</button>
+      <button id="k-roll">🎲 Monster würfeln</button>
+      <span class="spacer"></span>
+      <button id="k-end" class="danger">Kampf beenden</button>
+      <button id="k-prev">◀</button>
+      <button id="k-next" class="primary">Start ▶</button>
+    </footer>
+  </main>
+
+  <!-- Zifferntastatur -->
+  <div id="pad" class="overlay" hidden>
+    <div class="pad">
+      <div id="pad-title" class="pad-title"></div>
+      <div id="pad-value" class="pad-value">&nbsp;</div>
+      <div class="pad-keys">
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+        <button data-k="-" id="pad-minus">±</button><button data-k="0">0</button><button data-k="back">⌫</button>
+      </div>
+      <div id="pad-actions" class="pad-actions"></div>
+    </div>
   </div>
 
-  <div id="handout" class="overlay handout" hidden>
-    <figure>
-      <img id="handout-img" alt="">
-      <figcaption id="handout-cap"></figcaption>
-    </figure>
+  <!-- Monster hinzufügen -->
+  <div id="add" class="overlay" hidden>
+    <form id="add-form" class="sheet">
+      <h3>Monster hinzufügen</h3>
+      <label>Name<input name="name" required autocomplete="off" placeholder="z. B. Zombie"></label>
+      <div class="row">
+        <label>Anzahl<input name="count" type="number" inputmode="numeric" min="1" max="12" value="1"></label>
+        <label>Ini-Bonus<input name="bonus" type="number" inputmode="numeric" value="0"></label>
+        <label>TP (optional)<input name="hp" type="number" inputmode="numeric" min="0"></label>
+      </div>
+      <p class="muted">Die Initiative wird mit W20 + Bonus gewürfelt.</p>
+      <div class="row end">
+        <button type="button" id="add-cancel">Abbrechen</button>
+        <button class="primary">Hinzufügen</button>
+      </div>
+    </form>
   </div>
 
-  <div id="conn" class="conn" title="Verbindung"></div>
+  <!-- Geräteauswahl -->
+  <div id="dev" class="overlay" hidden>
+    <div class="sheet">
+      <h3>Wo soll die Musik laufen?</h3>
+      <p class="muted">Spotify muss auf dem Gerät offen sein (Laptop oder Handy an der Soundbar).</p>
+      <ul id="dev-list" class="dev-list"></ul>
+      <div class="row end"><button id="dev-refresh">Neu suchen</button><button id="dev-close">Schliessen</button></div>
+    </div>
+  </div>
 
-  <script src="../../assets/gb-config.js"></script>
-  <script src="shared.js"></script>
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="szenen.js"></script>
+  <script src="spotify.js"></script>
   <script src="strahd.js"></script>
 </body>
 </html>
